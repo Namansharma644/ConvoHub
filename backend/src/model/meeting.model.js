@@ -1,22 +1,25 @@
 import mongoose from "mongoose";
 
+const meetingSchema = new mongoose.Schema({
+    userId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "user",
+        required: true
+    },
 
-const meetingSchema=new Schema({
-    userId  : {
-        type : mongoose.Schema.Types.ObjectId,
-        ref : "user",
+    meetingCode: {
+        type: String,
+        required: true,
+        unique: true,
+        trim: true
     },
-    meetingCode  : {
-        type : String,
-        required : true
-    },
-    Date  : {
-        type : Date,
-        default : Date.now,
-        required : true
+
+    date: {
+        type: Date,
+        default: Date.now
     }
 });
 
-const meeting= mongoose.model("meeting",meetingSchema);
+const meeting = mongoose.model("meeting", meetingSchema);
 
-export {meeting};
+export { meeting };

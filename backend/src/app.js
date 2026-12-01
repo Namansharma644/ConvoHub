@@ -5,6 +5,9 @@ import { createServer } from "node:http";
 import { connectToScoket } from "./scoketManger.js";
 import dotenv from "dotenv";
 import userRoute from "./routes/user.routes.js";
+import cookieParser from "cookie-parser";
+import meetingRoute from "./routes/meeting.routes.js";
+import meetingParticipantRoute from "./routes/meetingParticipant.route.js";
 
 dotenv.config();
 const PORT=process.env.PORT;
@@ -18,8 +21,11 @@ const io=connectToScoket(server);
 app.set("port",(PORT || 8080));
 app.use(cors());
 app.use(express.json({limit : "40kb"}));
-app.use(urlencoded({limit:"40kb",extended : "true"}));
+app.use(urlencoded({limit:"40kb",extended : true}));
+app.use(cookieParser());
 app.use("/api/user",userRoute);
+app.use("/api/meeting",meetingRoute);
+app.use("/api/meetingParticipant",meetingParticipantRoute);
 
 
 const start=async ()=>{

@@ -2,7 +2,7 @@ import express, { urlencoded } from "express";
 import mongoose from "mongoose";
 import cors from "cors";
 import { createServer } from "node:http";
-import { connectToScoket } from "./scoketManger.js";
+import { connectToScoket } from "./socketManager.js";
 import dotenv from "dotenv";
 import userRoute from "./routes/user.routes.js";
 import cookieParser from "cookie-parser";
@@ -19,7 +19,10 @@ const server=createServer(app);
 const io=connectToScoket(server);
 
 app.set("port",(PORT || 8080));
-app.use(cors());
+app.use(cors({
+    origin: process.env.CLIENT_URL,
+    credentials: true
+}));
 app.use(express.json({limit : "40kb"}));
 app.use(urlencoded({limit:"40kb",extended : true}));
 app.use(cookieParser());

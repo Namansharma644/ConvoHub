@@ -5,9 +5,10 @@ const joinMeeting = async (req, res) => {
     try {
         const { meetingCode } = req.body;
 
-        if (!meetingCode) {
+        if (typeof meetingCode !== "string" || !meetingCode.trim()) {
             return res.status(400).json({
-                message: "All feild are required"
+                success: false,
+                message: "Meeting code is required"
             });
         }
 
@@ -28,9 +29,26 @@ const joinMeeting = async (req, res) => {
         });
 
         if (existParticipant) {
-            return res.status(400).json({
-                success: false,
-                message: "Already joined meeting !!"
+            if (existParticipant.leftAt === null) {
+                return res.status(200).json({
+                    success: true,
+                    message: "Already active in this meeting"
+                });
+            }
+
+            // Reactivate existing participant
+            existParticipant.joinedAt = new Date();
+            existParticipant.leftAt = null;
+
+            await existParticipant.save();
+
+            return res.status(200).json({
+                success: true,
+                message: "Meeting rejoined successfully",
+                meetingParticipant: {
+                    id: existParticipant._id,
+                    role: existParticipant.role
+                }
             });
         }
 
@@ -65,86 +83,9 @@ const joinMeeting = async (req, res) => {
     }
 }
 
-const leaveMeeting = async (req, res) => {
-    try {
-        const { meetingCode } = req.body;
-
-        if (!meetingCode) {
-            return res.status(400).json({
-                message: "All feild are required"
-            });
-        }
-
-        const existMeeting = await meeting.findOne({
-            meetingCode
-        });
-
-        if (!existMeeting) {
-            return res.status(404).json({
-                success: false,
-                message: "meeting not found !!"
-            });
-        }
-
-        const updatedMeetingParticipant = await meetingParticipant.findOneAndUpdate(
-            {
-                meetingId: existMeeting._id,
-                userId: req.user.userId,
-                leftAt: null
-            },
-            {
-                $set: {
-                    leftAt: Date.now()
-                }
-            },
-            {
-                new: true
-            }
-        );
-
-
-        if (!updatedMeetingParticipant) {
-
-            const participant = await meetingParticipant.findOne({
-                meetingId: existMeeting._id,
-                userId : req.user.userId
-            });
-
-            if (!participant) {
-                return res.status(404).json({
-                    success: false,
-                    message: "You have not joined this meeting"
-                });
-            }
-
-            return res.status(409).json({
-                success: false,
-                message: "You have already left this meeting"
-            });
-        }
-
-        return res.status(200).json({
-            success: true,
-            message: "meeting leave successfully",
-            updatedParticipant: {
-                id: updatedMeetingParticipant._id,
-                role: updatedMeetingParticipant.role,
-                leftAt: updatedMeetingParticipant.leftAt
-            }
-        });
-    }
-    catch (err) {
-        console.log("meeting leave error occured", err);
-        return res.status(500).json({
-            success: false,
-            message: "Something went wrong while leave the meeting."
-        });
-    }
-}
-
 const meetingDetail = async (req, res) => {
     try {
-        const meetingCode= req.params.meetingCode.trim();
+        const meetingCode = req.params.meetingCode.trim();
         console.log(meetingCode);
 
         if (!meetingCode) {
@@ -155,10 +96,10 @@ const meetingDetail = async (req, res) => {
 
         const existMeeting = await meeting.findOne({
             meetingCode
-        }).populate("userId","name");
+        }).populate("userId", "name");
 
         console.log(existMeeting);
-        
+
         if (!existMeeting) {
             return res.status(404).json({
                 success: false,
@@ -166,20 +107,20 @@ const meetingDetail = async (req, res) => {
             });
         }
 
-        const participationCount=await meetingParticipant.countDocuments({
-            meetingId : existMeeting._id
+        const participationCount = await meetingParticipant.countDocuments({
+            meetingId: existMeeting._id
         });
 
-         return res.status(200).json({
+        return res.status(200).json({
             success: true,
             message: "meeting details fetach succesfully",
-            meetingDetails : {
-                meetingCode : existMeeting.meetingCode,
-                hostName : existMeeting.userId.name,
-                date : existMeeting.date,
+            meetingDetails: {
+                meetingCode: existMeeting.meetingCode,
+                hostName: existMeeting.userId.name,
+                date: existMeeting.date,
                 participationCount
             }
-           
+
         });
 
     }
@@ -195,6 +136,5 @@ const meetingDetail = async (req, res) => {
 export default
     {
         joinMeeting,
-        leaveMeeting,
         meetingDetail
     }

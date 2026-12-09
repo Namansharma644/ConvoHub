@@ -20,7 +20,7 @@ const io=connectToScoket(server);
 
 app.set("port",(PORT || 8080));
 app.use(cors({
-    origin: process.env.CLIENT_URL,
+    origin: "http://localhost:5173",
     credentials: true
 }));
 app.use(express.json({limit : "40kb"}));

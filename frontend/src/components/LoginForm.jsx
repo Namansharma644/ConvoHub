@@ -1,6 +1,7 @@
 import { useState } from "react";
 import api from '../api/axios.js';
 import { useAuth } from "../context/AuthContext.jsx";
+import { useNavigate } from "react-router";
 
 function LoginForm() {
     const [username, setUsername] = useState("");
@@ -8,6 +9,7 @@ function LoginForm() {
     const [loading,setLoading]=useState(false);
     const [error, setError] = useState("");
     const {login}=useAuth();
+    const navigate=useNavigate();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -33,6 +35,9 @@ function LoginForm() {
     
             console.log("login successfull...",response.data);
             login(response.data.user);
+            navigate("/dashboard", { replace: true });
+
+            
             setUsername("");
             setPassword("");
         }

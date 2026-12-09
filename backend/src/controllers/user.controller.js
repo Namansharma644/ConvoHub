@@ -139,7 +139,7 @@ const login = async (req, res) => {
 
 const getProfile = async (req, res) => {
     try {
-        const existUser = await user.findById(req.user.userId).select("-password -token");
+        const existUser = await user.findById(req.user.userId).select("-Password -token");
 
 
         if (!existUser) {
@@ -151,7 +151,7 @@ const getProfile = async (req, res) => {
         return res.status(200).json({
             message: "Profile Fetched Sucess",
             user: {
-                userId: existUser._id,
+                Id: existUser._id,
                 username: existUser.username
             }
         });
@@ -171,7 +171,7 @@ const logout = async (req, res) => {
             sameSite: "lax"
         });
 
-        return res.status(201).json({
+        return res.status(200).json({
             message: "logout success"
         })
     }

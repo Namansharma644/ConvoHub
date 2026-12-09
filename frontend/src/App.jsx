@@ -6,7 +6,9 @@ import {
   Navigate,
   useParams
 } from "react-router";
+import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LoginForm from './components/LoginForm.jsx';
+import LogoutButton from './components/LogOutButton.jsx';
 
 
 function RegisterPage() {
@@ -14,7 +16,12 @@ function RegisterPage() {
 }
 
 function DashboardPage() {
-  return <h1>ConvoHub Dashboard</h1>;
+  return (
+    <>
+      <h1>ConvoHub Dashboard</h1>
+      <LogoutButton/>
+    </>
+  );
 }
 
 function MeetingRoomPage() {
@@ -35,7 +42,7 @@ function App() {
         {"|"}
         <Link to="/register">Register</Link>
         {"|"}
-        <Link to="/dashBoard">Dashboard</Link>
+        <Link to="/dashboard">Dashboard</Link>
         {"|"}
         <Link to="/meeting/convo123">MeetingRoom</Link>
         {"|"}
@@ -56,13 +63,21 @@ function App() {
           element={<RegisterPage />}
         />
         <Route
-          path='/dashBoard'
-          element={<DashboardPage />}
+          path='/dashboard'
+          element={
+            <ProtectedRoute>
+              <DashboardPage />
+            </ProtectedRoute>
+          }
         />
-          <Route
-            path='/meeting/:meetingCode'
-            element={<MeetingRoomPage />}
-          />
+        <Route
+          path='/meeting/:meetingCode'
+          element={
+            <ProtectedRoute>
+              <MeetingRoomPage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path='*'
           element={<NotFound />}

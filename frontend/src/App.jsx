@@ -9,11 +9,10 @@ import {
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LoginForm from './components/LoginForm.jsx';
 import LogoutButton from './components/LogOutButton.jsx';
+import RegisterPage from './components/RegisterPage.jsx';
 
 
-function RegisterPage() {
-  return <h1>Register Page</h1>;
-}
+
 
 function DashboardPage() {
   return (

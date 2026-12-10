@@ -55,7 +55,7 @@ const register = async (req, res) => {
         return res.status(201).json({
             message: "Register SucessFull",
             user: {
-                userId: newUser._id,
+                id: newUser._id,
                 name: newUser.name,
                 username: newUser.username
             }

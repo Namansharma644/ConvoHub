@@ -1,4 +1,5 @@
 import { meeting } from "../model/meeting.model.js";
+import { meetingParticipant } from "../model/meetingParticipant.model.js";
 import crypto from "node:crypto";
 
 const meetingCreate = async (req, res) => {
@@ -11,6 +12,12 @@ const meetingCreate = async (req, res) => {
             meetingCode
         });
 
+        const hostParticipant = await meetingParticipant.create({
+            meetingId: newMeeting._id,
+            userId: req.user.userId,
+            role: "host"
+        });
+
         return res.status(201).json({
             success: true,
             message: "Meeting created successfully",
@@ -18,6 +25,10 @@ const meetingCreate = async (req, res) => {
                 _id: newMeeting._id,
                 userId: newMeeting.userId,
                 meetingCode: newMeeting.meetingCode
+            },
+             hostParticipant: {
+                id: hostParticipant._id,
+                role: hostParticipant.role
             }
         });
     }
@@ -46,7 +57,7 @@ const getMyMeeting = async (req, res) => {
         return res.status(200).json({
             success: true,
             message: "meeting found succesfully",
-            meetings : existMeeting
+            meetings: existMeeting
         });
     }
     catch (err) {
@@ -57,8 +68,6 @@ const getMyMeeting = async (req, res) => {
         });
     }
 }
-
-
 
 export default {
     meetingCreate,

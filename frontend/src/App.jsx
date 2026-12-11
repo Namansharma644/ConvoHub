@@ -8,20 +8,9 @@ import {
 } from "react-router";
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LoginForm from './components/LoginForm.jsx';
-import LogoutButton from './components/LogOutButton.jsx';
 import RegisterPage from './components/RegisterPage.jsx';
+import DashboardPage from "./pages/DashboardPage.jsx";
 
-
-
-
-function DashboardPage() {
-  return (
-    <>
-      <h1>ConvoHub Dashboard</h1>
-      <LogoutButton/>
-    </>
-  );
-}
 
 function MeetingRoomPage() {
   return <h1>Meeting Room</h1>;
@@ -36,18 +25,6 @@ function App() {
 
   return (
     <main>
-      <nav>
-        <Link to="/login">Login</Link>
-        {"|"}
-        <Link to="/register">Register</Link>
-        {"|"}
-        <Link to="/dashboard">Dashboard</Link>
-        {"|"}
-        <Link to="/meeting/convo123">MeetingRoom</Link>
-        {"|"}
-        <Link to="/ngh">anything</Link>
-      </nav>
-
       <Routes>
         <Route
           path='/'

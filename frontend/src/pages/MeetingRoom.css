@@ -1,0 +1,222 @@
+.meeting-room {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 24px;
+    background-color: #0f172a;
+    color: #f8fafc;
+}
+
+.meeting-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 24px;
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+}
+
+.meeting-header h1 {
+    margin: 0;
+    color: #ffffff;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.meeting-header p {
+    margin: 0;
+    padding: 8px 14px;
+
+    background-color: #293548;
+    color: #cbd5e1;
+
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+
+@media (max-width: 480px) {
+    .meeting-room {
+        padding: 14px;
+        gap: 16px;
+    }
+
+    .meeting-header {
+        padding: 14px 16px;
+    }
+
+    .meeting-header h1 {
+        font-size: 20px;
+    }
+}
+
+.meeting-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 24px;
+    flex: 1;
+    min-height: 400px;
+}
+
+.video-stage {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: 400px;
+    padding: 24px;
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 16px;
+    text-align: center;
+}
+
+.video-stage h2 {
+    color: #ffffff;
+    font-size: 24px;
+    margin-bottom: 10px;
+}
+
+.video-stage p {
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.participants-panel {
+    padding: 20px;
+
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 16px;
+
+    min-height: 400px;
+}
+
+.participants-panel h2 {
+    color: #ffffff;
+    font-size: 20px;
+    margin-bottom: 16px;
+}
+
+.participants-panel p {
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+@media (max-width: 768px) {
+    .meeting-content {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .video-stage {
+        min-height: 320px;
+    }
+
+    .participants-panel {
+        min-height: 200px;
+    }
+}
+
+.meeting-controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 24px;
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 16px;
+    flex-wrap: wrap;
+}
+
+.control-btn {
+    padding: 12px 20px;
+    background-color: #334155;
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: background-color 0.2s ease,
+                transform 0.2s ease;
+}
+
+.control-btn:hover:not(:disabled) {
+    background-color: #475569;
+    transform: translateY(-2px);
+}
+
+.control-btn-off {
+    background-color: #b91c1c;
+}
+
+.control-btn-off:hover:not(:disabled) {
+    background-color: #991b1b;
+}
+
+.control-btn-danger {
+    background-color: #dc2626;
+}
+
+.control-btn-danger:hover:not(:disabled) {
+    background-color: #b91c1c;
+}
+
+.control-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.meeting-room {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.meeting-content {
+    flex: 1;
+    min-height: 0;
+}
+
+.video-stage,
+.participants-panel {
+    min-height: 0;
+}
+
+@media (max-width: 768px) {
+    .meeting-room {
+        height: auto;
+        min-height: 100dvh;
+        overflow: visible;
+    }
+
+    .meeting-content {
+        min-height: 0;
+    }
+
+    .video-stage {
+        min-height: 320px;
+    }
+
+    .participants-panel {
+        min-height: 200px;
+    }
+}
+
+.socket-status {
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.socket-error {
+    color: #f87171;
+    font-size: 14px;
+}

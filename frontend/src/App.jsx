@@ -10,11 +10,8 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LoginForm from './components/LoginForm.jsx';
 import RegisterPage from './components/RegisterPage.jsx';
 import DashboardPage from "./pages/DashboardPage.jsx";
+import MeetingRoomPage from './pages/MeetingRoomPage.jsx';
 
-
-function MeetingRoomPage() {
-  return <h1>Meeting Room</h1>;
-}
 
 function NotFound() {
   return <h1>404 - Page Not Found</h1>;

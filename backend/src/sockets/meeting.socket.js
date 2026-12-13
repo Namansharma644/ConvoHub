@@ -25,7 +25,7 @@ export const registerMeetingHandlers = (io, socket) => {
 
             //check meeting exist or not 
             const existMeeting = await meeting.findOne({
-                meetingCode
+                meetingCode: meetingCode.trim()
             });
 
             if (!existMeeting) {
@@ -43,71 +43,108 @@ export const registerMeetingHandlers = (io, socket) => {
             });
 
             if (!existMeetingParticipant) {
-                const participant = await meetingParticipant.findOne({
+                let participant = await meetingParticipant.findOne({
                     meetingId: existMeeting._id,
                     userId,
                 });
 
                 //inactive
-                if (participant) {
+                if (!participant) {
                     return respond({
                         success: false,
-                        message: "Participant has already left"
+                        message: "Participant not found"
                     });
                 }
 
-                return respond({
-                    success: false,
-                    message: "Participant not found"
-                });
+                participant = await meetingParticipant.findOneAndUpdate(
+                    { _id: participant._id },
+                    {
+                        $set: {
+                            joinedAt: new Date(),
+                            leftAt: null
+                        }
+                    },
+                    { new: true }
+                );
+
+                if (!participant) {
+                    return respond({
+                        success: false,
+                        message: "Unable to reactivate participant"
+                    });
+                }
             }
             const roomName = `meeting:${existMeeting._id}`;
 
-            //check is socket already in room ?
-            if (socket.rooms.has(roomName)) {
+            // Check whether this socket is already in the room
+            const alreadyInRoom = socket.rooms.has(roomName);
+            let userAlreadyPresent = false;
+
+            if (!alreadyInRoom) {
+                // Handle multi-tab socket presence
+                const existingSockets = await io.in(roomName).fetchSockets();
+
+                userAlreadyPresent = existingSockets.some(
+                    (existingSocket) =>
+                        String(existingSocket.data.userId) === String(userId)
+                );
+
+                await socket.join(roomName);
+
+                console.log(`Socket ${socket.id} joined ${roomName}`);
+            }
+
+            // Fetch currently active participants
+            const activeParticipants = await meetingParticipant.find({
+                meetingId: existMeeting._id,
+                leftAt: null
+            }).populate("userId", "name username");
+
+            const participants = activeParticipants
+                .filter((participant) => participant.userId)
+                .map((participant) => ({
+                    userId: String(participant.userId._id),
+                    name: participant.userId.name,
+                    username: participant.userId.username
+                }));
+
+            if (!alreadyInRoom && !userAlreadyPresent) {
+                const joinedParticipant = participants.find(
+                    (participant) => participant.userId === String(userId)
+                );
+
+                if (joinedParticipant) {
+                    socket.to(roomName).emit("meeting:user-joined", {
+                        ...joinedParticipant,
+                        meetingCode: existMeeting.meetingCode
+                    });
+                }
+            }
+
                 return respond({
                     success: true,
-                    message: "Already joined this meeting"
+                    message: alreadyInRoom
+                        ? "Already joined this meeting"
+                        : "Successfully joined meeting room",
+                    meetingCode: existMeeting.meetingCode,
+                    participants
                 });
             }
-
-            //handle multi tab socket presence
-            const existingSockets = await io.in(roomName).fetchSockets();
-            const userAlreadyPresent = existingSockets.some(
-                (existingSocket) =>
-                    String(existingSocket.data.userId) === String(userId)
-            );
-
-            await socket.join(roomName);
-
-            if (!userAlreadyPresent) {
-                socket.to(roomName).emit("meeting:user-joined", {
-                    userId: userId,
-                    meetingCode: existMeeting.meetingCode
-                });
-            }
-
-            console.log(`Socket ${socket.id} joined ${roomName}`);
-
-            return respond({
-                success: true,
-                message: "Successfully joined meeting room",
-                meetingCode: existMeeting.meetingCode
-            })
-        }
         catch (err) {
-            console.error("Meeting join error:", err);
+                console.error("Meeting join error:", err);
 
-            return respond({
-                success: false,
-                message: "Unable to join meeting"
-            });
-        }
+                return respond({
+                    success: false,
+                    message: "Unable to join meeting"
+                });
+            }
 
-    });
+        });
 
     socket.on("meeting:leave", async (data, acknowledge) => {
+        console.log("meeting:leave event received", data);
         const respond = (result) => {
+             console.log("Sending leave acknowledgement:", result);
             if (typeof acknowledge === "function") {
                 acknowledge(result);
             }
@@ -125,7 +162,7 @@ export const registerMeetingHandlers = (io, socket) => {
             }
 
             const existMeeting = await meeting.findOne({
-                meetingCode
+                meetingCode : meetingCode.trim()
             });
 
             if (!existMeeting) {
@@ -165,9 +202,7 @@ export const registerMeetingHandlers = (io, socket) => {
                             leftAt: new Date()
                         }
                     },
-                    {
-                        new: true
-                    }
+                   { returnDocument: "after" }
                 );
 
                 if (!updatedParticipant) {
@@ -244,7 +279,7 @@ export const registerMeetingHandlers = (io, socket) => {
                     const updatedParticipant = await meetingParticipant.findOneAndUpdate(
                         {
                             meetingId: existMeeting._id,
-                            userId,
+                            userId : socket.data.userId,
                             leftAt: null
                         },
                         {

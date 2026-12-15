@@ -1,7 +1,8 @@
 import { useParams, useNavigate } from "react-router";
 import "./MeetingRoom.css";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import socket from "../socket/socket.js";
+import { createPeerConnection } from "../webrtc/peerconnection.js";
 
 
 function MeetingRoomPage() {
@@ -13,10 +14,75 @@ function MeetingRoomPage() {
     const [participants, setParticipants] = useState([]);
     const [leaveError, setLeaveError] = useState("");
     const [leave, setLeave] = useState(false);
+    const [localStream, setLocalStream] = useState(null);
+    const [remoteStream,setRemoteStream]=useState(null);
     const navigate = useNavigate();
+    const videoRef = useRef(null);
+    const peerConnections = useRef(new Map());
+
+    useEffect(() => {
+        if (videoRef.current && localStream) {
+            videoRef.current.srcObject = localStream;
+        }
+
+        if (localStream) {
+            localStream.getAudioTracks().forEach((track) => {
+                track.enabled = !micMuted;
+            });
+
+            localStream.getVideoTracks().forEach((track) => {
+                track.enabled = !cameraOff;
+            });
+        }
+
+    }, [localStream, micMuted, cameraOff]);
+
+    useEffect(() => {
+        let stream = null;
+        let active = true;
+
+        const accessLocalMedia = async () => {
+            if (!active) return;
+
+            try {
+                const mediaStream = await navigator.mediaDevices.getUserMedia({
+                    audio: true,
+                    video: true
+                });
+
+                if (!active) {
+                    mediaStream.getTracks().forEach((track) => track.stop());
+                    return;
+                }
+
+                stream = mediaStream;
+                setLocalStream(stream);
+
+                console.log("Local media accessed successfully");
+            }
+            catch (error) {
+                if (active) {
+                    console.log("error occered during take premmission", error);
+                }
+            }
+        }
+        accessLocalMedia();
+
+        return () => {
+            active = false;
+
+            if (stream) {
+                stream.getTracks().forEach((track) => track.stop());
+            }
+
+        }
+    }, [meetingCode]);
+
 
     useEffect(() => {
         let active = true;
+
+
 
         const handleUserJoined = (data) => {
             if (!active) return;
@@ -161,7 +227,15 @@ function MeetingRoomPage() {
 
                 <div className="video-stage">
                     <h2>Meeting Video Area</h2>
-                    <p>Video participants will appear here.</p>
+
+                    <video
+                        ref={videoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        style={{ width: "100%", maxWidth: "600px" }}
+                    />
+
                     <p className="socket-status">
                         {socketStatus}
                     </p>

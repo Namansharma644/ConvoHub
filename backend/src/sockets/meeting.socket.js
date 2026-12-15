@@ -121,30 +121,51 @@ export const registerMeetingHandlers = (io, socket) => {
                 }
             }
 
-                return respond({
-                    success: true,
-                    message: alreadyInRoom
-                        ? "Already joined this meeting"
-                        : "Successfully joined meeting room",
-                    meetingCode: existMeeting.meetingCode,
-                    participants
-                });
-            }
+            const roomSockets = await io.in(roomName).fetchSockets();
+
+            const peers = roomSockets
+                .filter((roomSocket) => roomSocket.id !== socket.id)
+                .map((roomSocket) => {
+                    const participant = participants.find(
+                        (participant) => participant.userId === String(roomSocket.data.userId)
+
+                    );
+
+                    if (!participant) {
+                        return null;
+                    }
+
+                    return {
+                        socketId: roomSocket.id,
+                        ...participant
+                    }
+                }).filter(Boolean);
+
+            return respond({
+                success: true,
+                message: alreadyInRoom
+                    ? "Already joined this meeting"
+                    : "Successfully joined meeting room",
+                meetingCode: existMeeting.meetingCode,
+                participants,
+                peers
+            });
+        }
         catch (err) {
-                console.error("Meeting join error:", err);
+            console.error("Meeting join error:", err);
 
-                return respond({
-                    success: false,
-                    message: "Unable to join meeting"
-                });
-            }
+            return respond({
+                success: false,
+                message: "Unable to join meeting"
+            });
+        }
 
-        });
+    });
 
     socket.on("meeting:leave", async (data, acknowledge) => {
         console.log("meeting:leave event received", data);
         const respond = (result) => {
-             console.log("Sending leave acknowledgement:", result);
+            console.log("Sending leave acknowledgement:", result);
             if (typeof acknowledge === "function") {
                 acknowledge(result);
             }
@@ -162,7 +183,7 @@ export const registerMeetingHandlers = (io, socket) => {
             }
 
             const existMeeting = await meeting.findOne({
-                meetingCode : meetingCode.trim()
+                meetingCode: meetingCode.trim()
             });
 
             if (!existMeeting) {
@@ -202,7 +223,7 @@ export const registerMeetingHandlers = (io, socket) => {
                             leftAt: new Date()
                         }
                     },
-                   { returnDocument: "after" }
+                    { returnDocument: "after" }
                 );
 
                 if (!updatedParticipant) {
@@ -279,7 +300,7 @@ export const registerMeetingHandlers = (io, socket) => {
                     const updatedParticipant = await meetingParticipant.findOneAndUpdate(
                         {
                             meetingId: existMeeting._id,
-                            userId : socket.data.userId,
+                            userId: socket.data.userId,
                             leftAt: null
                         },
                         {
@@ -308,6 +329,268 @@ export const registerMeetingHandlers = (io, socket) => {
             }
         } catch (err) {
             console.error("Disconnect handling error:", err);
+        }
+    });
+
+    socket.on("webrtc:offer", async (data, acknowledge) => {
+        const respond = (result) => {
+            if (typeof acknowledge === "function") {
+                acknowledge(result);
+            }
+        }
+
+        try {
+            //extract data
+            const meetingCode = data?.meetingCode;
+            const targetSocketId = data?.targetSocketId;
+            const offer = data?.offer;
+
+            //validate data
+            if (
+                typeof meetingCode !== "string" ||
+                !meetingCode.trim() ||
+                typeof targetSocketId !== "string" ||
+                !targetSocketId.trim() ||
+                offer?.type !== "offer" ||
+                typeof offer?.sdp !== "string" ||
+                !offer?.sdp.trim()
+            ) {
+                return respond({
+                    success: false,
+                    message: "Invalid offer data"
+                });
+            }
+
+            //check meeting
+            const existMeeting = await meeting.findOne({
+                meetingCode: meetingCode.trim()
+            });
+
+            if (!existMeeting) {
+                return respond({
+                    success: false,
+                    message: "Meeting not found"
+                });
+            }
+
+            //check sender exist in this meeting
+            const roomName = `meeting:${existMeeting._id}`;
+
+            if (!socket.rooms.has(roomName)) {
+                return respond({
+                    success: false,
+                    message: "Sender is not in this meeting"
+                });
+            }
+
+            //find target socket
+            const roomSocket = await io.in(roomName).fetchSockets();
+
+            const targetSocket = roomSocket.find(
+                (participantSocket) => participantSocket.id === targetSocketId
+            );
+
+            if (!targetSocket || targetSocket.id === socket.id) {
+                return respond({
+                    success: false,
+                    message: "Target participant not found"
+                });
+            }
+
+            //send offer to targetSocket
+            io.to(targetSocketId).emit("webrtc:offer", {
+                meetingCode: existMeeting.meetingCode,
+                fromSocketId: socket.id,
+                fromUserId: socket.data.userId,
+                offer
+            });
+
+            return respond({
+                success: true,
+                message: "Offer forwarded successfully"
+            });
+        }
+        catch (err) {
+            console.error("WebRTC offer error:", err);
+
+            return respond({
+                success: false,
+                message: "Unable to forward offer"
+            });
+        }
+    });
+    socket.on("webrtc:answer", async (data, acknowledge) => {
+        const respond = (result) => {
+            if (typeof acknowledge === "function") {
+                acknowledge(result);
+            }
+        }
+
+        try {
+            //extract data
+            const meetingCode = data?.meetingCode;
+            const targetSocketId = data?.targetSocketId;
+            const answer = data?.answer;
+
+            //validate data
+            if (
+                typeof meetingCode !== "string" ||
+                !meetingCode.trim() ||
+                typeof targetSocketId !== "string" ||
+                !targetSocketId.trim() ||
+                answer?.type !== "answer" ||
+                typeof answer?.sdp !== "string" ||
+                !answer?.sdp.trim()
+            ) {
+                return respond({
+                    success: false,
+                    message: "Invalid answer data"
+                });
+            }
+
+            //check meeting
+            const existMeeting = await meeting.findOne({
+                meetingCode: meetingCode.trim()
+            });
+
+            if (!existMeeting) {
+                return respond({
+                    success: false,
+                    message: "Meeting not found"
+                });
+            }
+
+            //check sender exist in this meeting
+            const roomName = `meeting:${existMeeting._id}`;
+
+            if (!socket.rooms.has(roomName)) {
+                return respond({
+                    success: false,
+                    message: "Sender is not in this meeting"
+                });
+            }
+
+            //find target socket
+            const roomSockets = await io.in(roomName).fetchSockets();
+
+            const targetSocket = roomSockets.find(
+                (participantSocket) => participantSocket.id === targetSocketId
+            );
+
+            if (!targetSocket || targetSocket.id === socket.id) {
+                return respond({
+                    success: false,
+                    message: "Target participant not found"
+                });
+            }
+
+            //send answer to targetSocket
+            io.to(targetSocketId).emit("webrtc:answer", {
+                meetingCode: existMeeting.meetingCode,
+                fromSocketId: socket.id,
+                fromUserId: socket.data.userId,
+                answer
+            });
+
+            return respond({
+                success: true,
+                message: "answer forwarded successfully"
+            });
+        }
+        catch (err) {
+            console.error("WebRTC answer error:", err);
+
+            return respond({
+                success: false,
+                message: "Unable to forward answer"
+            });
+        }
+    });
+
+    socket.on("webrtc:ice-candidate", async (data, acknowledge) => {
+        const respond = (result) => {
+            if (typeof acknowledge === "function") {
+                acknowledge(result);
+            }
+        }
+
+        try {
+            //extract data
+            const meetingCode = data?.meetingCode;
+            const targetSocketId = data?.targetSocketId;
+            const candidate = data?.candidate;
+
+            //validate data
+            if (
+                typeof meetingCode !== "string" ||
+                !meetingCode.trim() ||
+                typeof targetSocketId !== "string" ||
+                !targetSocketId.trim() ||
+                typeof candidate.candidate !== "string" ||
+                !candidate?.candidate.trim()
+            ) {
+                return respond({
+                    success: false,
+                    message: "Invalid candidate data"
+                });
+            }
+
+            //check meeting
+            const existMeeting = await meeting.findOne({
+                meetingCode: meetingCode.trim()
+            });
+
+            if (!existMeeting) {
+                return respond({
+                    success: false,
+                    message: "Meeting not found"
+                });
+            }
+
+            //check sender exist in this meeting
+            const roomName = `meeting:${existMeeting._id}`;
+
+            if (!socket.rooms.has(roomName)) {
+                return respond({
+                    success: false,
+                    message: "Sender is not in this meeting"
+                });
+            }
+
+            //find target socket
+            const roomSockets = await io.in(roomName).fetchSockets();
+
+            const targetSocket = roomSockets.find(
+                (participantSocket) => participantSocket.id === targetSocketId
+            );
+
+            if (!targetSocket || targetSocket.id === socket.id) {
+                return respond({
+                    success: false,
+                    message: "Target participant not found"
+                });
+            }
+
+            //send candidate to targetSocket
+            io.to(targetSocketId).emit("webrtc:ice-candidate", {
+                meetingCode: existMeeting.meetingCode,
+                fromSocketId: socket.id,
+                fromUserId: socket.data.userId,
+                candidate
+            });
+
+            return respond({
+                success: true,
+                message: "candidate forwarded successfully"
+            });
+        }
+        catch (err) {
+            console.error("WebRTC ccandidate error:", err);
+
+            return respond({
+                success: false,
+                message: "Unable to forward candidate"
+            });
         }
     });
 }

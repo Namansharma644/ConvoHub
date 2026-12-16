@@ -211,6 +211,11 @@ export const registerMeetingHandlers = (io, socket) => {
                     String(remainingSockets.data.userId) === String(userId)
             );
 
+            io.to(roomName).emit("meeting:peer-left", {
+                socketId: socket.id,
+                meetingCode: existMeeting.meetingCode
+            });
+
             if (!userAlreadyPresent) {
                 const updatedParticipant = await meetingParticipant.findOneAndUpdate(
                     {
@@ -275,6 +280,10 @@ export const registerMeetingHandlers = (io, socket) => {
             for (const roomName of roomsToCheck) {
                 const existingSockets =
                     await io.in(roomName).fetchSockets();
+
+                io.to(roomName).emit("meeting:peer-left", {
+                    socketId: socket.id
+                });
 
 
                 const userStillPresent = existingSockets.some(
@@ -526,7 +535,7 @@ export const registerMeetingHandlers = (io, socket) => {
                 !meetingCode.trim() ||
                 typeof targetSocketId !== "string" ||
                 !targetSocketId.trim() ||
-                typeof candidate.candidate !== "string" ||
+                typeof candidate?.candidate !== "string" ||
                 !candidate?.candidate.trim()
             ) {
                 return respond({

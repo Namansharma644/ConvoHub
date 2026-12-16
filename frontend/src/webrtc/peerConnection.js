@@ -7,9 +7,11 @@ export const createPeerConnection = (localStream, onRemoteStream, onIceCandidate
         ]
     });
 
+
     localStream.getTracks().forEach((track) => {
-        peerConnection.addTrack(track, localStream)
+        peerConnection.addTrack(track, localStream);
     });
+
 
     peerConnection.ontrack = (event) => {
         const remoteStream = event.streams[0]

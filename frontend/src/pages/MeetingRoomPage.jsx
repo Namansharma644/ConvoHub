@@ -15,12 +15,13 @@ function MeetingRoomPage() {
     const [leaveError, setLeaveError] = useState("");
     const [leave, setLeave] = useState(false);
     const [localStream, setLocalStream] = useState(null);
-    const [remoteStream, setRemoteStream] = useState(null);
+    const [remoteStreams, setRemoteStreams] = useState({});
     const [mediaReady, setMediaReady] = useState(false);
     const navigate = useNavigate();
     const videoRef = useRef(null);
     const peerConnections = useRef(new Map());
     const pendingIceCandidates = useRef(new Map());
+
 
     useEffect(() => {
         if (videoRef.current && localStream) {
@@ -256,6 +257,7 @@ function MeetingRoomPage() {
                     new RTCSessionDescription(data.answer)
                 );
 
+
                 await flushPendingIceCandidate(data.fromSocketId, peerConnection);
             }
             catch (error) {
@@ -381,7 +383,10 @@ function MeetingRoomPage() {
         const peerConnection = createPeerConnection(
             localStream,
             (stream) => {
-                setRemoteStream(stream)
+                setRemoteStreams((prev) => ({
+                    ...prev,
+                    [peer.socketId]: stream
+                }));
             },
             (candidate) => {
                 socket.emit("webrtc:ice-candidate",
@@ -464,13 +469,37 @@ function MeetingRoomPage() {
                 <div className="video-stage">
                     <h2>Meeting Video Area</h2>
 
-                    <video
-                        ref={videoRef}
-                        autoPlay
-                        playsInline
-                        muted
-                        style={{ width: "100%", maxWidth: "600px" }}
-                    />
+                    <div className="video-grid">
+
+                        <div className="video-tile">
+                            <video
+                                ref={videoRef}
+                                autoPlay
+                                playsInline
+                                muted
+                            />
+                            <p>You</p>
+                        </div>
+
+                        {Object.entries(remoteStreams).map(([socketId, stream]) => (
+                            <div className="video-tile" key={socketId}>
+                                <video
+                                    ref={(videoElement) => {
+                                        if (
+                                            videoElement &&
+                                            videoElement.srcObject !== stream
+                                        ) {
+                                            videoElement.srcObject = stream;
+                                        }
+                                    }}
+                                    autoPlay
+                                    playsInline
+                                />
+                                <p>Remote Participant</p>
+                            </div>
+                        ))}
+
+                    </div>
 
                     <p className="socket-status">
                         {socketStatus}

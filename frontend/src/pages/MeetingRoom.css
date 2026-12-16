@@ -238,3 +238,30 @@
     border-radius: 12px;
     background: #111827;
 }
+
+.video-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    width: 100%;
+}
+
+.video-tile {
+    background: #202124;
+    border-radius: 10px;
+    overflow: hidden;
+    padding: 8px;
+}
+
+.video-tile video {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    display: block;
+    background: #111;
+}
+
+.video-tile p {
+    color: white;
+    margin: 8px 0 0;
+}

@@ -1,4 +1,4 @@
-export const createPeerConnection = (localStream, onRemoteStream) => {
+export const createPeerConnection = (localStream, onRemoteStream, onIceCandidate) => {
     const peerConnection = new RTCPeerConnection({
         iceServers: [
             {
@@ -18,6 +18,23 @@ export const createPeerConnection = (localStream, onRemoteStream) => {
             onRemoteStream(remoteStream);
         }
     }
+
+    peerConnection.onicecandidate = (event) => {
+        if (
+            event.candidate &&
+            typeof onIceCandidate === "function"
+        ) {
+            onIceCandidate(event.candidate.toJSON())
+        }
+    };
+
+    peerConnection.onconnectionstatechange = () => {
+        console.log("Peer connection state:", peerConnection.connectionState);
+    };
+
+    peerConnection.oniceconnectionstatechange = () => {
+        console.log("ICE connection state:", peerConnection.iceConnectionState);
+    };
 
     return peerConnection;
 };

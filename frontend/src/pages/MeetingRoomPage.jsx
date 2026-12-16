@@ -15,10 +15,12 @@ function MeetingRoomPage() {
     const [leaveError, setLeaveError] = useState("");
     const [leave, setLeave] = useState(false);
     const [localStream, setLocalStream] = useState(null);
-    const [remoteStream,setRemoteStream]=useState(null);
+    const [remoteStream, setRemoteStream] = useState(null);
+    const [mediaReady, setMediaReady] = useState(false);
     const navigate = useNavigate();
     const videoRef = useRef(null);
     const peerConnections = useRef(new Map());
+    const pendingIceCandidates = useRef(new Map());
 
     useEffect(() => {
         if (videoRef.current && localStream) {
@@ -40,6 +42,8 @@ function MeetingRoomPage() {
     useEffect(() => {
         let stream = null;
         let active = true;
+        setMediaReady(false);
+        setLocalStream(null);
 
         const accessLocalMedia = async () => {
             if (!active) return;
@@ -57,11 +61,13 @@ function MeetingRoomPage() {
 
                 stream = mediaStream;
                 setLocalStream(stream);
+                setMediaReady(true);
 
                 console.log("Local media accessed successfully");
             }
             catch (error) {
                 if (active) {
+                    setMediaReady(false);
                     console.log("error occered during take premmission", error);
                 }
             }
@@ -80,9 +86,9 @@ function MeetingRoomPage() {
 
 
     useEffect(() => {
+        if (!mediaReady) return;
+
         let active = true;
-
-
 
         const handleUserJoined = (data) => {
             if (!active) return;
@@ -122,7 +128,7 @@ function MeetingRoomPage() {
             socket.emit(
                 "meeting:join",
                 { meetingCode },
-                (response) => {
+                async (response) => {
                     if (!active) return;
 
                     if (response?.success) {
@@ -131,6 +137,12 @@ function MeetingRoomPage() {
                         setSocketError("");
 
                         console.log("Meeting room joined:", response);
+
+                        const peers = response?.peers || [];
+
+                        await Promise.all(
+                            peers.map((peer) => createOfferForPeer(peer))
+                        );
                     }
                     else {
                         setSocketStatus("Unable to join meeting");
@@ -159,11 +171,145 @@ function MeetingRoomPage() {
             console.log("Socket disconnected:", reason);
         };
 
+        const handleWebRTCOffer = async (data) => {
+            if (!active) return;
+
+            try {
+                if (
+                    data?.meetingCode !== meetingCode ||
+                    typeof data?.fromSocketId !== "string" ||
+                    !data.fromSocketId.trim() ||
+                    data.fromSocketId === socket.id ||
+                    data?.offer?.type !== "offer" ||
+                    typeof data?.offer?.sdp !== "string" ||
+                    !data.offer.sdp.trim()
+                ) {
+                    return;
+                }
+
+                const peer = {
+                    socketId: data.fromSocketId
+                }
+
+                const peerConnection = createConnectionForPeer(peer);
+
+                await peerConnection.setRemoteDescription(
+                    new RTCSessionDescription(data.offer)
+                );
+
+                await flushPendingIceCandidate(data.fromSocketId, peerConnection);
+
+                //generate SDP answer
+                const answer = await peerConnection.createAnswer();
+
+                //set answer as local discription
+                await peerConnection.setLocalDescription(answer);
+
+                //send answer through socket
+                socket.emit(
+                    "webrtc:answer",
+                    {
+                        meetingCode: data.meetingCode,
+                        targetSocketId: data.fromSocketId,
+                        answer: peerConnection.localDescription
+                    },
+                    (response) => {
+                        if (!response?.success) {
+                            console.error("anser forwarding failed:", response?.message);
+                        }
+                    }
+                )
+            }
+            catch (error) {
+                console.error("Error handling WebRTC offer:", error);
+            }
+        }
+
+        const handleWebRTCAnswer = async (data) => {
+            if (!active) return;
+
+            try {
+                if (
+                    data?.meetingCode !== meetingCode ||
+                    typeof data?.fromSocketId !== "string" ||
+                    !data.fromSocketId.trim() ||
+                    data.fromSocketId === socket.id ||
+                    data?.answer?.type !== "answer" ||
+                    typeof data?.answer?.sdp !== "string" ||
+                    !data.answer.sdp.trim()
+                ) {
+                    return;
+                }
+
+                //check existing connection
+                const peerConnection = peerConnections.current.get(
+                    data.fromSocketId
+                );
+
+                if (!peerConnection) {
+                    console.error("Peer connection not found:", data.fromSocketId);
+                    return;
+                }
+
+                //apply answer sdp on remote
+                await peerConnection.setRemoteDescription(
+                    new RTCSessionDescription(data.answer)
+                );
+
+                await flushPendingIceCandidate(data.fromSocketId, peerConnection);
+            }
+            catch (error) {
+                console.error("Error handling WebRTC answer:", error);
+            }
+        }
+
+        const handleICEcandidate = async (data) => {
+            if (!active) return;
+
+            try {
+                if (
+                    data?.meetingCode !== meetingCode ||
+                    typeof data?.fromSocketId !== "string" ||
+                    !data.fromSocketId.trim() ||
+                    data.fromSocketId === socket.id ||
+                    typeof data?.candidate?.candidate !== "string" ||
+                    !data.candidate.candidate.trim()
+                ) {
+                    return;
+                }
+
+                const peerConnection = peerConnections.current.get(
+                    data.fromSocketId
+                );
+
+                if (peerConnection && peerConnection.remoteDescription) {
+                    await peerConnection.addIceCandidate(
+                        new RTCIceCandidate(data.candidate)
+                    );
+                }
+                else {
+                    const socketId = data.fromSocketId;
+
+                    if (!pendingIceCandidates.current.has(socketId)) {
+                        pendingIceCandidates.current.set(socketId, []);
+                    }
+
+                    pendingIceCandidates.current.get(socketId).push(data.candidate);
+                }
+            }
+            catch (error) {
+                console.error("Error handling ICE candidate:", error);
+            }
+        }
+
         socket.on("connect", handleConnect);
         socket.on("connect_error", handleConnectError);
         socket.on("disconnect", handleDisconnect);
         socket.on("meeting:user-joined", handleUserJoined);
         socket.on("meeting:user-left", handleUserLeft);
+        socket.on("webrtc:offer", handleWebRTCOffer);
+        socket.on("webrtc:answer", handleWebRTCAnswer);
+        socket.on("webrtc:ice-candidate", handleICEcandidate);
 
         if (socket.connected) {
             handleConnect();
@@ -179,11 +325,21 @@ function MeetingRoomPage() {
             socket.off("disconnect", handleDisconnect);
             socket.off("meeting:user-joined", handleUserJoined);
             socket.off("meeting:user-left", handleUserLeft);
+            socket.off("webrtc:offer", handleWebRTCOffer);
+            socket.off("webrtc:answer", handleWebRTCAnswer);
+            socket.off("webrtc:ice-candidate", handleICEcandidate);
+
+            peerConnections.current.forEach((peerConnection) => {
+                peerConnection.close();
+            });
+
+            peerConnections.current.clear();
+            pendingIceCandidates.current.clear();
 
             socket.disconnect();
         };
 
-    }, [meetingCode]);
+    }, [meetingCode, mediaReady]);
 
     const handleUserLeave = () => {
         if (!socket.connected) {
@@ -211,6 +367,86 @@ function MeetingRoomPage() {
                 }
             }
         );
+    }
+
+    const createConnectionForPeer = (peer) => {
+        //check if connection already exist 
+        const existConnection = peerConnections.current.get(peer.socketId);
+
+        if (existConnection) {
+            return existConnection;
+        }
+
+        //create connection
+        const peerConnection = createPeerConnection(
+            localStream,
+            (stream) => {
+                setRemoteStream(stream)
+            },
+            (candidate) => {
+                socket.emit("webrtc:ice-candidate",
+                    {
+                        meetingCode,
+                        targetSocketId: peer.socketId,
+                        candidate
+                    },
+                    (response) => {
+                        if (!response?.success) {
+                            console.error(
+                                "ICE candidate forwarding failed:",
+                                response?.message
+                            );
+                        }
+                    }
+                )
+            }
+        );
+        // Store it using the remote socket ID
+        peerConnections.current.set(peer.socketId, peerConnection);
+        return peerConnection;
+    }
+
+    const createOfferForPeer = async (peer) => {
+        try {
+            //create peer connection
+            const peerConnection = createConnectionForPeer(peer);
+
+            //generate SDP offer
+            const offer = await peerConnection.createOffer();
+
+            //set offer as local discription
+            await peerConnection.setLocalDescription(offer);
+
+            //send offer through socket
+            socket.emit(
+                "webrtc:offer",
+                {
+                    meetingCode,
+                    targetSocketId: peer.socketId,
+                    offer: peerConnection.localDescription
+                },
+                (response) => {
+                    if (!response?.success) {
+                        console.error("Offer forwarding failed:", response?.message);
+                    }
+                }
+            )
+        }
+        catch (error) {
+            console.error("Error creating offer:", error);
+        }
+    }
+
+    const flushPendingIceCandidate = async (socketId, peerConnection) => {
+        const candidates = pendingIceCandidates.current.get(socketId) || [];
+
+        for (const candidate of candidates) {
+            await peerConnection.addIceCandidate(
+                new RTCIceCandidate(candidate)
+            );
+        }
+
+        pendingIceCandidates.current.delete(socketId);
     }
 
 

@@ -1,4 +1,4 @@
-export const createPeerConnection = (localStream, onRemoteStream, onIceCandidate) => {
+export const createPeerConnection = (localStream, videoTrack,onRemoteStream,  onIceCandidate) => {
     const peerConnection = new RTCPeerConnection({
         iceServers: [
             {
@@ -8,9 +8,15 @@ export const createPeerConnection = (localStream, onRemoteStream, onIceCandidate
     });
 
 
-    localStream.getTracks().forEach((track) => {
+    // Add audio tracks
+    localStream.getAudioTracks().forEach((track) => {
         peerConnection.addTrack(track, localStream);
     });
+
+    // Add the currently active outgoing video track
+    if (videoTrack) {
+        peerConnection.addTrack(videoTrack, localStream);
+    }
 
 
     peerConnection.ontrack = (event) => {

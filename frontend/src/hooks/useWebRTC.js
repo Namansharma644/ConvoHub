@@ -6,6 +6,13 @@ function useWebRTC({ localStream, meetingCode }) {
     const [remoteStreams, setRemoteStreams] = useState({});
     const peerConnections = useRef(new Map());
     const pendingIceCandidates = useRef(new Map());
+    const activeVideoTrack = useRef(null);
+
+    useEffect(() => {
+        if (!localStream) return;
+
+        activeVideoTrack.current = localStream.getVideoTracks()[0];
+    }, [localStream]);
 
 
     useEffect(() => {
@@ -38,6 +45,7 @@ function useWebRTC({ localStream, meetingCode }) {
         //create connection
         const peerConnection = createPeerConnection(
             localStream,
+            activeVideoTrack.current,
             (stream) => {
                 setRemoteStreams((prev) => ({
                     ...prev,
@@ -66,6 +74,60 @@ function useWebRTC({ localStream, meetingCode }) {
         peerConnections.current.set(peer.socketId, peerConnection);
         return peerConnection;
     }
+
+
+    const replaceOutgoingVideoTrack = async (newTrack) => {
+        const replacedSenders = [];
+
+        try {
+            const replacePromises = [];
+
+            peerConnections.current.forEach((peerConnection) => {
+                const videoSender = peerConnection
+                    .getSenders()
+                    .find((sender) => sender.track?.kind === "video");
+
+                if (videoSender) {
+                    replacePromises.push(
+                        (async () => {
+                            const previousTrack = videoSender.track;
+
+                            await videoSender.replaceTrack(newTrack);
+
+                            replacedSenders.push({
+                                sender: videoSender,
+                                previousTrack
+                            });
+                        })()
+                    );
+                }
+            });
+
+            await Promise.all(replacePromises);
+
+            activeVideoTrack.current = newTrack;
+
+            console.log("Outgoing video track replaced successfully");
+        }
+        catch (error) {
+            console.error("Error replacing outgoing video track:", error);
+
+            const rollbackResults = await Promise.allSettled(
+                replacedSenders.map(({ sender, previousTrack }) =>
+                    sender.replaceTrack(previousTrack)
+                )
+            );
+
+            rollbackResults.forEach((result) => {
+                if (result.status === "rejected") {
+                    console.error("Failed to restore previous video track:", result.reason);
+                }
+            });
+
+            throw error;
+        }
+    };
+
 
     const createOfferForPeer = async (peer) => {
         try {
@@ -279,7 +341,8 @@ function useWebRTC({ localStream, meetingCode }) {
         handleWebRTCOffer,
         handleWebRTCAnswer,
         handleICEcandidate,
-        handlePeerLeft
+        handlePeerLeft,
+        replaceOutgoingVideoTrack
     };
 }
 

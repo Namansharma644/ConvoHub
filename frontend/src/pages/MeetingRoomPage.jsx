@@ -7,6 +7,8 @@ import useWebRTC from "../hooks/useWebRTC.js";
 import VideoGrid from "../components/VideoGrid.jsx";
 import ParticipantsPanel from "../components/ParticipantsPanel.jsx";
 import MeetingControls from "../components/MeetingControls.jsx";
+import useScreenShare from "../hooks/useScreenShare.js";
+
 
 
 function MeetingRoomPage() {
@@ -30,10 +32,20 @@ function MeetingRoomPage() {
         handleWebRTCOffer,
         handleWebRTCAnswer,
         handleICEcandidate,
-        handlePeerLeft
+        handlePeerLeft,
+        replaceOutgoingVideoTrack
     } = useWebRTC({
         localStream,
         meetingCode
+    });
+    const {
+        screenStream,
+        isScreenSharing,
+        startScreenShare,
+        stopScreenShare
+    } = useScreenShare({
+        localStream,
+        replaceOutgoingVideoTrack
     });
     const navigate = useNavigate();
     const videoRef = useRef(null);
@@ -41,8 +53,10 @@ function MeetingRoomPage() {
 
 
     useEffect(() => {
-        if (videoRef.current && localStream) {
-            videoRef.current.srcObject = localStream;
+        if (videoRef.current) {
+            videoRef.current.srcObject = isScreenSharing
+                ? screenStream
+                : localStream;
         }
 
         if (localStream) {
@@ -54,8 +68,13 @@ function MeetingRoomPage() {
                 track.enabled = !cameraOff;
             });
         }
-
-    }, [localStream, micMuted, cameraOff]);
+    }, [
+        localStream,
+        screenStream,
+        isScreenSharing,
+        micMuted,
+        cameraOff
+    ]);
 
 
 
@@ -254,6 +273,9 @@ function MeetingRoomPage() {
                 setCameraOff={setCameraOff}
                 leave={leave}
                 handleUserLeave={handleUserLeave}
+                isScreenSharing={isScreenSharing}
+                startScreenShare={startScreenShare}
+                stopScreenShare={stopScreenShare}
             />
         </main>
     );

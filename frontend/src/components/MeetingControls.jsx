@@ -1,11 +1,15 @@
 
+
 function MeetingControls({
     micMuted,
     setMicMuted,
     cameraOff,
     setCameraOff,
     leave,
-    handleUserLeave
+    handleUserLeave,
+    isScreenSharing,
+    startScreenShare,
+    stopScreenShare
 }) {
     return (
         <footer className="meeting-controls">
@@ -30,11 +34,11 @@ function MeetingControls({
 
             <button
                 type="button"
-                className="control-btn"
-                disabled
-                title="Screen sharing will be implemented later"
+                className={`control-btn ${isScreenSharing ? "control-btn-off" : ""}`}
+                onClick={isScreenSharing ? stopScreenShare : startScreenShare}
+                aria-pressed={isScreenSharing}
             >
-                Share Screen
+                {isScreenSharing ? "Stop Sharing" : "Share Screen"}
             </button>
 
             <button
